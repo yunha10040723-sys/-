@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>우리 반 공유 캘린더 플래너</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: #f4f6fb;
+      color: #1e293b;
+      padding: 16px;
+      line-height: 1.5;
+    }
+    .container { max-width: 960px; margin: 0 auto; }
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 1.35rem; margin-bottom: 6px; }
+    .sub { color: #64748b; font-size: 0.9rem; margin-bottom: 14px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab-btn {
+      flex: 1; padding: 10px; border: 1px solid #cbd5e1; background: #f8fafc;
+      border-radius: 8px; font-weight: 600; cursor: pointer;
+    }
+    .tab-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+    input, select {
+      width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem;
+    }
+    button.primary {
+      background: #2563eb; color: #fff; border: none; padding: 10px 16px;
+      border-radius: 8px; font-weight: 600; cursor: pointer; margin-top: 12px;
+    }
+    button.secondary {
+      background: #e2e8f0; color: #1e293b; border: none; padding: 8px 12px;
+      border-radius: 8px; font-weight: 600; cursor: pointer;
+    }
+    button.danger {
+      background: #fee2e2; color: #b91c1c; border: none; padding: 6px 10px;
+      border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.82rem;
+    }
+    .topbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 700; background: #dbeafe; color: #1d4ed8;
+    }
+    .badge.owner { background: #fef3c7; color: #b45309; }
+    .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .cal-dow { text-align: center; font-weight: 700; font-size: 0.82rem; color: #64748b; padding: 4px 0; }
+    .cal-day {
+      min-height: 82px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px;
+      background: #fff; cursor: pointer; font-size: 0.85rem;
+    }
+    .cal-day.selected { border-color: #2563eb; background: #eff6ff; }
+    .cal-day.empty { background: #f8fafc; cursor: default; }
+    .ev-dot {
+      margin-top: 4px; font-size: 0.74rem; background: #dbeafe; color: #1e40af;
+      padding: 2px 5px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f1f5f9; gap: 8px; }
+    .hidden { display: none; }
+    .msg { margin-top: 10px; font-size: 0.88rem; color: #dc2626; font-weight: 600; }
+    .notice-bar { font-size: 0.8rem; color: #475569; background: #f1f5f9; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-box { background: #fff; border-radius: 14px; padding: 20px; width: 100%; max-width: 520px; max-height: 85vh; overflow-y: auto; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="notice-bar" id="storageNotice">저장 모드 확인 중...</div>
+
+  <!-- 로그인 / 최초 등록 화면 -->
+  <div class="card" id="authCard">
+    <h1>우리 반 공유 캘린더 플래너</h1>
+    <p class="sub">방 코드 <strong>26107</strong> · 학생 1~26번 · 가장 먼저 가입한 1명이 방장(최대 3명 관리자)</p>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabLogin" onclick="switchAuthTab('login')">로그인</button>
+      <button class="tab-btn" id="tabRegister" onclick="switchAuthTab('register')">최초 등록(가입)</button>
+    </div>
+
+    <div id="loginForm">
+      <div class="form-grid">
+        <div><label>방 코드</label><input id="loginRoom" value="26107" /></div>
+        <div><label>번호 (1~26)</label><input id="loginNum" type="number" min="1" max="26" value="1" /></div>
+        <div><label>비밀번호</label><input id="loginPw" type="password" placeholder="비밀번호 입력" /></div>
+      </div>
+      <button class="primary" onclick="handleLogin()">입장하기</button>
+    </div>
+
+    <div id="registerForm" class="hidden">
+      <div class="form-grid">
+        <div><label>방 코드</label><input id="regRoom" value="26107" /></div>
+        <div><label>번호 (1~26)</label><input id="regNum" type="number" min="1" max="26" value="1" /></div>
+        <div><label>이름</label><input id="regName" placeholder="예: 홍길동" /></div>
+        <div><label>비밀번호</label><input id="regPw" type="password" placeholder="비밀번호 설정" /></div>
+      </div>
+      <button class="primary" onclick="handleRegister()">최초 등록 완료</button>
+    </div>
+    <div class="msg" id="authMsg"></div>
+  </div>
+
+  <!-- 메인 달력 화면 -->
+  <div id="appView" class="hidden">
+    <div class="card topbar">
+      <div>
+        <span id="userBadge" class="badge"></span>
+        <strong id="userSummary" style="margin-left:6px;"></strong>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="secondary hidden" id="adminBtn" onclick="openAdminModal()">👑 학생·관리자 권한 (최대 3명)</button>
+        <button class="secondary" onclick="handleLogout()">로그아웃</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cal-header">
+        <button class="secondary" onclick="changeMonth(-1)">◀ 이전 달</button>
+        <h2 id="monthTitle" style="font-size:1.15rem;"></h2>
+        <button class="secondary" onclick="changeMonth(1)">다음 달 ▶</button>
+      </div>
+      <div style="margin-bottom:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <label style="margin:0;">카테고리:</label>
+        <select id="catFilter" style="width:auto;" onchange="renderAll()">
+          <option value="ALL">전체</option>
+          <option value="수행평가">수행평가</option>
+          <option value="시험">시험</option>
+          <option value="학급행사">학급행사</option>
+          <option value="일반공지">일반공지</option>
+        </select>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+
+    <div class="card">
+      <h3 id="selectedDateTitle" style="font-size:1.05rem; margin-bottom:10px;">선택한 날짜 일정</h3>
+      <div id="dayEventsList"></div>
+
+      <div id="adminEventBox" class="hidden" style="margin-top:14px; padding-top:14px; border-top:1px solid #e2e8f0;">
+        <strong style="display:block; margin-bottom:8px;">일정 추가 (관리자 전용)</strong>
+        <div class="form-grid">
+          <div><label>제목</label><input id="evTitle" placeholder="예: 수학 수행평가" /></div>
+          <div>
+            <label>분류</label>
+            <select id="evCat">
+              <option value="수행평가">수행평가</option>
+              <option value="시험">시험</option>
+              <option value="학급행사">학급행사</option>
+              <option value="일반공지">일반공지</option>
+            </select>
+          </div>
+          <div><label>메모</label><input id="evNote" placeholder="준비물·범위 등" /></div>
+        </div>
+        <button class="primary" onclick="addEvent()">일정 등록</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size:1.05rem; margin-bottom:10px;">다가오는 D-Day</h3>
+      <div id="ddayList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 관리자 권한 모달 -->
+<div class="modal-backdrop hidden" id="adminModal">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3>학생·관리자 권한 관리 (최대 3명)</h3>
+      <button class="secondary" onclick="closeAdminModal()">닫기</button>
+    </div>
+    <p class="sub" id="adminCountText"></p>
+    <div id="studentList"></div>
+  </div>
+</div>
+
+<script>
+  const memStore = {};
+  let storageAvailable = false;
+
+  function testStorage() {
+    try {
+      const k = "__cal_test__";
+      window.localStorage.setItem(k, "1");
+      window.localStorage.removeItem(k);
+      storageAvailable = true;
+      document.getElementById("storageNotice").textContent = "저장 모드: 브라우저 로컬 저장소 활성화 (새로고침 시 데이터 유지)";
+    } catch (e) {
+      storageAvailable = false;
+      document.getElementById("storageNotice").textContent = "저장 모드: 메모리 모드 (브라우저 저장소 차단 환경)";
+    }
+  }
+
+  function loadRoom(roomCode) {
+    const key = "class_cal_room_" + roomCode;
+    const defaultData = { ownerNum: null, admins: [], users: {}, events: [] };
+    try {
+      if (storageAvailable) {
+        const raw = window.localStorage.getItem(key);
+        if (raw) return { ...defaultData, ...JSON.parse(raw) };
+      }
+    } catch (e) {}
+    return memStore[key] ? { ...defaultData, ...memStore[key] } : defaultData;
+  }
+
+  function saveRoom(roomCode, data) {
+    const key = "class_cal_room_" + roomCode;
+    memStore[key] = data;
+    try {
+      if (storageAvailable) window.localStorage.setItem(key, JSON.stringify(data));
+    } catch (e) {}
+  }
+
+  let currentUser = null;
+  let viewYear = new Date().getFullYear();
+  let viewMonth = new Date().getMonth();
+  let selectedDateStr = toDateStr(new Date());
+
+  function toDateStr(d) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function switchAuthTab(mode) {
+    document.getElementById("authMsg").textContent = "";
+    document.getElementById("tabLogin").classList.toggle("active", mode === "login");
+    document.getElementById("tabRegister").classList.toggle("active", mode === "register");
+    document.getElementById("loginForm").classList.toggle("hidden", mode !== "login");
+    document.getElementById("registerForm").classList.toggle("hidden", mode !== "register");
+  }
+
+  function handleRegister() {
+    const room = document.getElementById("regRoom").value.trim();
+    const num = parseInt(document.getElementById("regNum").value, 10);
+    const name = document.getElementById("regName").value.trim();
+    const pw = document.getElementById("regPw").value;
+    const msg = document.getElementById("authMsg");
+
+    if (!room) { msg.textContent = "방 코드를 입력하세요."; return; }
+    if (!(num >= 1 && num <= 26)) { msg.textContent = "번호는 1부터 26 사이여야 합니다."; return; }
+    if (!name || !pw) { msg.textContent = "이름과 비밀번호를 입력하세요."; return; }
+
+    const data = loadRoom(room);
+    if (data.users[num]) { msg.textContent = `${num}번 계정이 이미 등록되어 있습니다. 로그인 탭을 이용해 주세요.`; return; }
+
+    data.users[num] = { num, name, pw };
+    if (data.ownerNum === null) {
+      data.ownerNum = num;
+      if (!data.admins.includes(num)) data.admins.push(num);
+    }
+    saveRoom(room, data);
+    currentUser = { room, num, name };
+    msg.textContent = "";
+    enterApp();
+  }
+
+  function handleLogin() {
+    const room = document.getElementById("loginRoom").value.trim();
+    const num = parseInt(document.getElementById("loginNum").value, 10);
+    const pw = document.getElementById("loginPw").value;
+    const msg = document.getElementById("authMsg");
+
+    const data = loadRoom(room);
+    const user = data.users[num];
+    if (!user) { msg.textContent = `${num}번이 아직 등록되지 않았습니다. [최초 등록(가입)] 탭에서 먼저 가입해 주세요.`; return; }
+    if (user.pw !== pw) { msg.textContent = "비밀번호가 일치하지 않습니다."; return; }
+
+    currentUser = { room, num, name: user.name };
+    msg.textContent = "";
+    enterApp();
+  }
+
+  function handleLogout() {
+    currentUser = null;
+    document.getElementById("appView").classList.add("hidden");
+    document.getElementById("authCard").classList.remove("hidden");
+  }
+
+  function enterApp() {
+    document.getElementById("authCard").classList.add("hidden");
+    document.getElementById("appView").classList.remove("hidden");
+    renderAll();
+  }
+
+  function isOwner(data) { return currentUser && data.ownerNum === currentUser.num; }
+  function isAdmin(data) { return currentUser && (isOwner(data) || data.admins.includes(currentUser.num)); }
+
+  function changeMonth(delta) {
+    viewMonth += delta;
+    if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+    if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+    renderAll();
+  }
+
+  function renderAll() {
+    if (!currentUser) return;
+    const data = loadRoom(currentUser.room);
+    const badge = document.getElementById("userBadge");
+    if (isOwner(data)) {
+      badge.textContent = "👑 방장(최고관리자)";
+      badge.className = "badge owner";
+    } else if (isAdmin(data)) {
+      badge.textContent = "🛡️ 관리자";
+      badge.className = "badge";
+    } else {
+      badge.textContent = "👀 뷰어";
+      badge.className = "badge";
+    }
+    document.getElementById("userSummary").textContent = `방 ${currentUser.room} · ${currentUser.num}번 ${currentUser.name}`;
+    document.getElementById("adminBtn").classList.toggle("hidden", !isOwner(data));
+    document.getElementById("adminEventBox").classList.toggle("hidden", !isAdmin(data));
+
+    const filter = document.getElementById("catFilter").value;
+    const filteredEvents = data.events.filter(e => filter === "ALL" || e.category === filter);
+
+    document.getElementById("monthTitle").textContent = `${viewYear}년 ${viewMonth + 1}월`;
+    const grid = document.getElementById("calGrid");
+    grid.innerHTML = "";
+    ["일", "월", "화", "수", "목", "금", "토"].forEach(d => {
+      const el = document.createElement("div");
+      el.className = "cal-dow";
+      el.textContent = d;
+      grid.appendChild(el);
+    });
+
+    const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+    const lastDate = new Date(viewYear, viewMonth + 1, 0).getDate();
+    for (let i = 0; i < firstDay; i++) {
+      const empty = document.createElement("div");
+      empty.className = "cal-day empty";
+      grid.appendChild(empty);
+    }
+
+    for (let day = 1; day <= lastDate; day++) {
+      const ds = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const cell = document.createElement("div");
+      cell.className = "cal-day" + (ds === selectedDateStr ? " selected" : "");
+      cell.onclick = () => { selectedDateStr = ds; renderAll(); };
+      cell.innerHTML = `<strong>${day}</strong>`;
+      filteredEvents.filter(e => e.date === ds).slice(0, 2).forEach(ev => {
+        const dot = document.createElement("div");
+        dot.className = "ev-dot";
+        dot.textContent = `[${ev.category}] ${ev.title}`;
+        cell.appendChild(dot);
+      });
+      grid.appendChild(cell);
+    }
+
+    document.getElementById("selectedDateTitle").textContent = `${selectedDateStr} 일정`;
+    const dayList = document.getElementById("dayEventsList");
+    const dayEvs = filteredEvents.filter(e => e.date === selectedDateStr);
+    if (!dayEvs.length) {
+      dayList.innerHTML = `<p class="sub" style="margin:0;">등록된 일정이 없습니다.</p>`;
+    } else {
+      dayList.innerHTML = "";
+      dayEvs.forEach(ev => {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `<div><span class="badge">${ev.category}</span> <strong>${ev.title}</strong>${ev.note ? ` — ${ev.note}` : ""}</div>`;
+        if (isAdmin(data)) {
+          const del = document.createElement("button");
+          del.className = "danger";
+          del.textContent = "삭제";
+          del.onclick = () => deleteEvent(ev.id);
+          row.appendChild(del);
+        }
+        dayList.appendChild(row);
+      });
+    }
+
+    const todayStr = toDateStr(new Date());
+    const upcoming = filteredEvents
+      .filter(e => e.date >= todayStr)
+      .sort((a, b) => a.date.localeCompare(b.date));
+    const ddayEl = document.getElementById("ddayList");
+    if (!upcoming.length) {
+      ddayEl.innerHTML = `<p class="sub" style="margin:0;">예정된 일정이 없습니다.</p>`;
+    } else {
+      ddayEl.innerHTML = "";
+      upcoming.forEach(ev => {
+        const diff = Math.round((new Date(ev.date + "T00:00:00") - new Date(todayStr + "T00:00:00")) / 86400000);
+        const label = diff === 0 ? "D-Day" : `D-${diff}`;
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `<div><strong>${label}</strong> · [${ev.category}] ${ev.title} (${ev.date})</div>`;
+        ddayEl.appendChild(row);
+      });
+    }
+  }
+
+  function addEvent() {
+    const data = loadRoom(currentUser.room);
+    if (!isAdmin(data)) return;
+    const title = document.getElementById("evTitle").value.trim();
+    const category = document.getElementById("evCat").value;
+    const note = document.getElementById("evNote").value.trim();
+    if (!title) return;
+
+    data.events.push({ id: Date.now() + "_" + Math.random().toString(36).slice(2, 6), date: selectedDateStr, title, category, note });
+    saveRoom(currentUser.room, data);
+    document.getElementById("evTitle").value = "";
+    document.getElementById("evNote").value = "";
+    renderAll();
+  }
+
+  function deleteEvent(id) {
+    const data = loadRoom(currentUser.room);
+    if (!isAdmin(data)) return;
+    data.events = data.events.filter(e => e.id !== id);
+    saveRoom(currentUser.room, data);
+    renderAll();
+  }
+
+  function openAdminModal() {
+    const data = loadRoom(currentUser.room);
+    if (!isOwner(data)) return;
+    document.getElementById("adminModal").classList.remove("hidden");
+    renderAdminModal();
+  }
+
+  function closeAdminModal() {
+    document.getElementById("adminModal").classList.add("hidden");
+  }
+
+  function renderAdminModal() {
+    const data = loadRoom(currentUser.room);
+    document.getElementById("adminCountText").textContent = `현재 관리자 수: ${data.admins.length} / 3명 (방장 포함)`;
+    const wrap = document.getElementById("studentList");
+    wrap.innerHTML = "";
+    for (let n = 1; n <= 26; n++) {
+      const u = data.users[n];
+      const row = document.createElement("div");
+      row.className = "row";
+      if (!u) {
+        row.innerHTML = `<span>${n}번 — 미가입</span>`;
+      } else {
+        const isAdm = data.admins.includes(n);
+        const isOwn = data.ownerNum === n;
+        row.innerHTML = `<span><strong>${n}번 ${u.name}</strong> ${isOwn ? "(👑 방장)" : isAdm ? "(🛡️ 관리자)" : "(뷰어)"}</span>`;
+        const btns = document.createElement("div");
+        btns.style.display = "flex";
+        btns.style.gap = "6px";
+
+        if (!isOwn) {
+          const admBtn = document.createElement("button");
+          admBtn.className = "secondary";
+          admBtn.textContent = isAdm ? "관리자 해제" : "관리자 지정";
+          admBtn.onclick = () => toggleAdmin(n);
+          btns.appendChild(admBtn);
+        }
+
+        const rstBtn = document.createElement("button");
+        rstBtn.className = "secondary";
+        rstBtn.textContent = "비번 1234 초기화";
+        rstBtn.onclick = () => resetPw(n);
+        btns.appendChild(rstBtn);
+
+        row.appendChild(btns);
+      }
+      wrap.appendChild(row);
+    }
+  }
+
+  function toggleAdmin(num) {
+    const data = loadRoom(currentUser.room);
+    if (!isOwner(data) || num === data.ownerNum) return;
+    if (data.admins.includes(num)) {
+      data.admins = data.admins.filter(x => x !== num);
+    } else {
+      if (data.admins.length >= 3) { alert("관리자는 방장을 포함해 최대 3명까지만 지정할 수 있습니다."); return; }
+      data.admins.push(num);
+    }
+    saveRoom(currentUser.room, data);
+    renderAdminModal();
+    renderAll();
+  }
+
+  function resetPw(num) {
+    const data = loadRoom(currentUser.room);
+    if (!isOwner(data) || !data.users[num]) return;
+    data.users[num].pw = "1234";
+    saveRoom(currentUser.room, data);
+    alert(`${num}번 비밀번호가 1234로 초기화되었습니다.`);
+  }
+
+  testStorage();
+</script>
+</body>
+</html>
